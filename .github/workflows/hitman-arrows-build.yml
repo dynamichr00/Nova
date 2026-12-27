@@ -49,12 +49,22 @@ jobs:
           old = 'long now = System.currentTimeMillis(), exit = FocusGuard.prefs(this).getLong("exit_at", 0);'
           new = 'long exitCheckNow = System.currentTimeMillis(), exit = FocusGuard.prefs(this).getLong("exit_at", 0);'
           if old in s:
-              p.write_text(s.replace(old, new, 1))
-              print("Renamed duplicate local variable in V16 extracted source")
-          elif new in s:
-              print("FocusActivity compile fix already present")
-          else:
-              raise SystemExit("Expected FocusActivity line not found; refusing an unsafe patch")
+              s = s.replace(old, new, 1)
+          elif new not in s:
+              raise SystemExit("Expected FocusActivity declaration not found; refusing an unsafe patch")
+          replacements = {
+              "if (exit == 0 || now > exit + 120000L)": "if (exit == 0 || exitCheckNow > exit + 120000L)",
+              "exit = now + 600000L;": "exit = exitCheckNow + 600000L;",
+              "if (now < exit)": "if (exitCheckNow < exit)",
+              "((exit - now + 59999) / 60000)": "((exit - exitCheckNow + 59999) / 60000)",
+          }
+          for before, after in replacements.items():
+              if before in s:
+                  s = s.replace(before, after, 1)
+              elif after not in s:
+                  raise SystemExit("Expected FocusActivity time expression missing: " + before)
+          p.write_text(s)
+          print("Applied consistent FocusActivity timestamp rename")
           PY
 
       - name: Set up JDK 17
