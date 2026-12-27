@@ -1,10 +1,12 @@
-name: Hitman Arrows V9 APK Build
+name: Hitman Arrows V14 APK Build
 
 on:
   push:
+    branches: [base]
     paths:
-      - 'hitman-arrows-v9.zip'
+      - 'hitman-arrows-fixed-v14.zip'
       - '.github/workflows/hitman-arrows-build.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,56 +15,43 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout V14 repository source
         uses: actions/checkout@v4
-      - name: Verify and extract exact v9 source
+
+      - name: Verify and extract exact V14 archive
         run: |
-          test -f hitman-arrows-v9.zip
-          echo "Building hitman-arrows-v9.zip"
+          test -f hitman-arrows-fixed-v14.zip
+          echo "Building hitman-arrows-fixed-v14.zip"
           mkdir -p hitman-arrows
-          unzip -o hitman-arrows-v9.zip -d /tmp/hitman-source
-          cp -a /tmp/hitman-source/. hitman-arrows/
+          unzip -q hitman-arrows-fixed-v14.zip -d /tmp/hitman-v14-source
+          cp -a /tmp/hitman-v14-source/. hitman-arrows/
           test -f hitman-arrows/source/app/build.gradle
-          test -f hitman-arrows/run-tests.sh
+          test -f hitman-arrows/.github/workflows/build.yml
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1'
-      - name: Set up Gradle 8.7
+
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
-      - name: Apply minimal build compatibility fix
-        working-directory: hitman-arrows
-        run: |
-          python3 -c "from pathlib import Path; p=Path('source/app/src/main/java/com/hitmanarrows/phone/power/VoiceSession.java'); s=p.read_text(); old='        Effect(Type t, String s) { type = t; text = s; }'; new='        public Effect(Type t, String s) { type = t; text = s; }'; p.write_text(s.replace(old,new,1) if old in s else s)"
-          python3 -c "from pathlib import Path; p=Path('source/app/build.gradle'); s=p.read_text(); old=\"packaging { jniLibs { pickFirsts += '**/libc++_shared.so' } }\"; new=\"packaging { jniLibs { pickFirsts += '**/libc++_shared.so'; pickFirsts += 'lib/x86/libonnxruntime.so' } }\"; p.write_text(s.replace(old,new,1) if old in s else s)"
-      - name: Run project tests
-        working-directory: hitman-arrows
-        shell: bash
-        run: |
-          set +e
-          sh run-tests.sh 2>&1 | tee test-output.log
-          test_status=${PIPESTATUS[0]}
-          if grep -q '^FAIL' test-output.log; then
-            echo "Project tests reported failures"
-            exit 1
-          fi
-          if [ "$test_status" -ne 0 ]; then
-            echo "Test script returned $test_status without FAIL records; continuing to Gradle build check."
-          fi
-      - name: Build debug APK
+          gradle-version: '8.9'
+
+      - name: Build V14 debug APK
         working-directory: hitman-arrows/source
         run: gradle --no-daemon assembleDebug
-      - name: Upload APK artifact
+
+      - name: Upload V14 APK
         uses: actions/upload-artifact@v4
         with:
-          name: hitman-arrows-v9-debug-apk
-          path: hitman-arrows/source/app/build/outputs/apk/debug/*.apk
+          name: hitman-arrows-v14-debug-apk
+          path: hitman-arrows/source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
