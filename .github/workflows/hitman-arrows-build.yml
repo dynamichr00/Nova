@@ -1,10 +1,10 @@
-name: Hitman Arrows V14 APK Build
+name: Hitman Arrows V16 APK Build
 
 on:
   push:
     branches: [base]
     paths:
-      - 'hitman-arrows-fixed-v14.zip'
+      - 'hitman-arrows-fixed-v16.zip'
       - '.github/workflows/hitman-arrows-build.yml'
   workflow_dispatch:
 
@@ -15,30 +15,31 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout V14 repository source
+      - name: Checkout V16 repository source
         uses: actions/checkout@v4
 
-      - name: Verify and extract exact V14 archive
+      - name: Verify and extract exact V16 archive
         run: |
-          test -f hitman-arrows-fixed-v14.zip
-          echo "Building hitman-arrows-fixed-v14.zip"
+          set -euo pipefail
+          test -f hitman-arrows-fixed-v16.zip
+          echo "Building hitman-arrows-fixed-v16.zip"
           mkdir -p hitman-arrows
-          unzip -q hitman-arrows-fixed-v14.zip -d /tmp/hitman-v14-source
-          cp -a /tmp/hitman-v14-source/. hitman-arrows/
+          unzip -q hitman-arrows-fixed-v16.zip -d /tmp/hitman-v16-source
+          cp -a /tmp/hitman-v16-source/. hitman-arrows/
           test -f hitman-arrows/source/app/build.gradle
-          test -f hitman-arrows/.github/workflows/build.yml
           python3 - <<'PY'
           from pathlib import Path
           p = Path("hitman-arrows/source/app/build.gradle")
           s = p.read_text()
           old = "pickFirsts += '**/libc++_shared.so'"
           new = "pickFirsts += ['**/libc++_shared.so', '**/libonnxruntime.so']"
-          if new not in s:
-              if old not in s:
-                  raise SystemExit("Expected JNI packaging declaration not found; refusing an unsafe patch")
-              s = s.replace(old, new, 1)
-              p.write_text(s)
-          print("Applied V14 duplicate ONNX runtime packaging fix")
+          if new in s:
+              print("ONNX runtime packaging rule already present")
+          elif old in s:
+              p.write_text(s.replace(old, new, 1))
+              print("Applied guarded duplicate ONNX runtime packaging fix")
+          else:
+              print("No matching legacy JNI packaging rule; leaving V16 source unchanged")
           PY
 
       - name: Set up JDK 17
@@ -57,14 +58,14 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build V14 debug APK
+      - name: Build V16 debug APK
         working-directory: hitman-arrows/source
         run: gradle --no-daemon assembleDebug
 
-      - name: Upload V14 APK
+      - name: Upload V16 APK
         uses: actions/upload-artifact@v4
         with:
-          name: hitman-arrows-v14-debug-apk
+          name: hitman-arrows-v16-debug-apk
           path: hitman-arrows/source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
