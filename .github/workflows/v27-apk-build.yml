@@ -39,7 +39,7 @@ jobs:
               marker = next((x for x in s.splitlines(True) if x.startswith("package ")), None)
               if marker is None:
                   raise SystemExit("Cannot find Java package declaration for safe Uri import")
-              s = s.replace(marker, marker + line + "\\n", 1)
+              s = s.replace(marker, marker + line + "\n", 1)
               p.write_text(s)
           print("Verified android.net.Uri import")
           PY
@@ -54,7 +54,7 @@ jobs:
               if old in s:
                   s = s.replace(old, new, 1)
               else:
-                  s += "\\n\\nandroid {\\n    packaging {\\n        jniLibs {\\n            pickFirsts += ['**/libonnxruntime.so']\\n        }\\n    }\\n}\\n"
+                  s += "\n\nandroid {\n    packaging {\n        jniLibs {\n            pickFirsts += ['**/libonnxruntime.so']\n        }\n    }\n}\n"
               p.write_text(s)
           print("Applied ONNX Runtime duplicate-library packaging rule")
           PY
