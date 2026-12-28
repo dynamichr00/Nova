@@ -1,60 +1,85 @@
-name: V27 Android APK Build
+name: Hitman Arrows V27 Reminder Fix APK Build
+
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - base
+    branches: [base]
     paths:
-      - hitman-arrows-v27-reminder-fix.zip
-      - .github/workflows/v27-apk-build.yml
+      - 'hitman-arrows-v27-reminder-fix.zip'
+      - '.github/workflows/v27-apk-build.yml'
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   build:
-    name: Build V27 APK
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - name: Checkout
+      - name: Checkout V27 repository source
         uses: actions/checkout@v4
-      - name: Extract V27 source and apply build-only fixes
-        shell: bash
+
+      - name: Verify and extract exact V27 reminder-fix archive
         run: |
           set -euo pipefail
+          test -f hitman-arrows-v27-reminder-fix.zip
+          echo "Building exact V27 reminder-fix archive"
           mkdir -p hitman-arrows
-          unzip -q hitman-arrows-v27-reminder-fix.zip -d /tmp/v27-source
-          cp -a /tmp/v27-source/. hitman-arrows/
+          unzip -q hitman-arrows-v27-reminder-fix.zip -d /tmp/hitman-v27-source
+          cp -a /tmp/hitman-v27-source/. hitman-arrows/
           test -f hitman-arrows/source/app/build.gradle
-          SENSES=hitman-arrows/source/app/src/main/java/com/hitmanarrows/phone/SensesActivity.java
+          SENSES="hitman-arrows/source/app/src/main/java/com/hitmanarrows/phone/SensesActivity.java"
           test -f "$SENSES"
-          grep -q '^import android.net.Uri;' "$SENSES" || sed -i '/^package .*;$/a import android.net.Uri;' "$SENSES"
-          APP=hitman-arrows/source/app/build.gradle
-          cat >> "$APP" <<'GRADLE'
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("hitman-arrows/source/app/src/main/java/com/hitmanarrows/phone/SensesActivity.java")
+          s = p.read_text()
+          line = "import android.net.Uri;"
+          if line not in s:
+              marker = next((x for x in s.splitlines(True) if x.startswith("package ")), None)
+              if marker is None:
+                  raise SystemExit("Cannot find Java package declaration for safe Uri import")
+              s = s.replace(marker, marker + line + "\\n", 1)
+              p.write_text(s)
+          print("Verified android.net.Uri import")
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("hitman-arrows/source/app/build.gradle")
+          s = p.read_text()
+          rule = "pickFirsts += ['**/libonnxruntime.so']"
+          if rule not in s:
+              old = "pickFirsts += '**/libc++_shared.so'"
+              new = "pickFirsts += ['**/libc++_shared.so', '**/libonnxruntime.so']"
+              if old in s:
+                  s = s.replace(old, new, 1)
+              else:
+                  s += "\\n\\nandroid {\\n    packaging {\\n        jniLibs {\\n            pickFirsts += ['**/libonnxruntime.so']\\n        }\\n    }\\n}\\n"
+              p.write_text(s)
+          print("Applied ONNX Runtime duplicate-library packaging rule")
+          PY
 
-android {
-    packaging {
-        jniLibs {
-            pickFirsts += ['**/libonnxruntime.so']
-        }
-    }
-}
-GRADLE
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1'
+
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Assemble debug APK
+
+      - name: Build V27 debug APK
         working-directory: hitman-arrows/source
         run: gradle --no-daemon assembleDebug --stacktrace
-      - name: Upload APK
+
+      - name: Upload V27 APK
         uses: actions/upload-artifact@v4
         with:
           name: hitman-arrows-v27-reminder-fix-debug-apk
