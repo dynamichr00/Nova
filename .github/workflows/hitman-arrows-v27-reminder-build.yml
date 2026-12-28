@@ -1,4 +1,5 @@
 name: Hitman Arrows V27 Reminder Fix APK Build
+# Re-trigger V27 build after workflow runner diagnosis.
 
 on:
   push:
