@@ -1,0 +1,63 @@
+name: V27 Android APK Build
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - base
+    paths:
+      - hitman-arrows-v27-reminder-fix.zip
+      - .github/workflows/v27-apk-build.yml
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build V27 APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Extract V27 source and apply build-only fixes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p hitman-arrows
+          unzip -q hitman-arrows-v27-reminder-fix.zip -d /tmp/v27-source
+          cp -a /tmp/v27-source/. hitman-arrows/
+          test -f hitman-arrows/source/app/build.gradle
+          SENSES=hitman-arrows/source/app/src/main/java/com/hitmanarrows/phone/SensesActivity.java
+          test -f "$SENSES"
+          grep -q '^import android.net.Uri;' "$SENSES" || sed -i '/^package .*;$/a import android.net.Uri;' "$SENSES"
+          APP=hitman-arrows/source/app/build.gradle
+          cat >> "$APP" <<'GRADLE'
+
+android {
+    packaging {
+        jniLibs {
+            pickFirsts += ['**/libonnxruntime.so']
+        }
+    }
+}
+GRADLE
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1'
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Assemble debug APK
+        working-directory: hitman-arrows/source
+        run: gradle --no-daemon assembleDebug --stacktrace
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hitman-arrows-v27-reminder-fix-debug-apk
+          path: hitman-arrows/source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
