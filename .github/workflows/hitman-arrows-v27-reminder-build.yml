@@ -29,6 +29,13 @@ jobs:
           cp -a /tmp/hitman-v27-source/. hitman-arrows/
           test -f hitman-arrows/source/app/build.gradle
           echo "Verified V27 source archive and Android app Gradle file."
+          SENSES="hitman-arrows/source/app/src/main/java/com/hitmanarrows/phone/SensesActivity.java"
+          test -f "$SENSES"
+          if ! grep -q "^import android\\.net\\.Uri;" "$SENSES"; then
+            sed -i '/^package .*;$/a import android.net.Uri;' "$SENSES"
+          fi
+          grep -q "^import android\\.net\\.Uri;" "$SENSES"
+          echo "Applied and verified missing android.net.Uri import fix."
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
