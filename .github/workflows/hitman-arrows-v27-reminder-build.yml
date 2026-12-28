@@ -1,0 +1,59 @@
+name: Hitman Arrows V27 Reminder Fix APK Build
+
+on:
+  push:
+    branches: [base]
+    paths:
+      - 'hitman-arrows-v27-reminder-fix.zip'
+      - '.github/workflows/hitman-arrows-v27-reminder-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build V27 Reminder Fix APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract exact V27 reminder-fix archive
+        run: |
+          set -euo pipefail
+          ARCHIVE="hitman-arrows-v27-reminder-fix.zip"
+          test -f "$ARCHIVE"
+          mkdir -p hitman-arrows
+          unzip -q "$ARCHIVE" -d /tmp/hitman-v27-source
+          cp -a /tmp/hitman-v27-source/. hitman-arrows/
+          test -f hitman-arrows/source/app/build.gradle
+          echo "Verified V27 source archive and Android app Gradle file."
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build V27 debug APK
+        working-directory: hitman-arrows/source
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload V27 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hitman-arrows-v27-reminder-fix-debug-apk
+          path: hitman-arrows/source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
