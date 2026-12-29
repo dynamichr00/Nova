@@ -1,3 +1,4 @@
 Trigger installable V70 APK build after manifest testOnly fix.
 Retry after correcting manifest patch script.
 Workflow patch corrected; run again.
+Final verification regex corrected to avoid matching attribute resource ID.
