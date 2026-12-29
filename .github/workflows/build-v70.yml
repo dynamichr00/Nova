@@ -44,15 +44,14 @@ jobs:
           MANIFEST="$(find /tmp/v70-source -type f -path '*/app/src/main/AndroidManifest.xml' | head -1)"
           test -n "$MANIFEST"
           python3 - "$MANIFEST" <<'PY'
-          import pathlib, sys
+          import pathlib, sys, re
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
           if 'android:testOnly=' in s:
-              import re
               s, n = re.subn(r'android:testOnly="[^"]*"', 'android:testOnly="false"', s, count=1)
               if n != 1: raise SystemExit('Could not normalize android:testOnly')
           else:
-              s, n = re.subn(r'<application\\b', '<application android:testOnly="false"', s, count=1)
+              s, n = re.subn(r'<application\b', '<application android:testOnly="false"', s, count=1)
               if n != 1: raise SystemExit('Could not find application tag')
           p.write_text(s)
           print('Patched manifest:', p)
