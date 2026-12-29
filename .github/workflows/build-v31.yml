@@ -1,0 +1,72 @@
+name: Hitman Arrows V31 APK Build
+
+on:
+  push:
+    branches: [base]
+    paths:
+      - 'hitman-arrows-v31-build-fix.zip'
+      - '.github/workflows/build-v31.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build V31 debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout V31 source
+        uses: actions/checkout@v4
+
+      - name: Extract and patch V31
+        run: |
+          set -euo pipefail
+          unzip -t hitman-arrows-v31-build-fix.zip
+          rm -rf /tmp/v31-source hitman-arrows
+          mkdir -p /tmp/v31-source hitman-arrows
+          unzip -q hitman-arrows-v31-build-fix.zip -d /tmp/v31-source
+          cp -a /tmp/v31-source/. hitman-arrows/
+          test -f hitman-arrows/source/app/build.gradle
+          SENSES=hitman-arrows/source/app/src/main/java/com/hitmanarrows/phone/SensesActivity.java
+          test -f "$SENSES"
+          if ! grep -Fq 'import android.net.Uri;' "$SENSES"; then
+            sed -i '/^package .*;$/a import android.net.Uri;' "$SENSES"
+          fi
+          APP_GRADLE=hitman-arrows/source/app/build.gradle
+          if ! grep -Fq 'libonnxruntime.so' "$APP_GRADLE"; then
+            printf '\n%s\n' 'android {' '    packaging {' '        jniLibs {' "            pickFirsts += ['**/libonnxruntime.so']" '        }' '    }' '}' >> "$APP_GRADLE"
+          fi
+          grep -Fq 'libonnxruntime.so' "$APP_GRADLE"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build and verify APK
+        working-directory: hitman-arrows/source
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace assembleDebug
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          unzip -t app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload V31 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hitman-arrows-v31-debug-apk
+          path: hitman-arrows/source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
