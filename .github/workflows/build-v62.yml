@@ -72,3 +72,5 @@ jobs:
           path: output/hitman-arrows-v62-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+# Trigger build workflow after initial registration.
