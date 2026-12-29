@@ -101,8 +101,42 @@ jobs:
           unzip -t "$APK"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$GITHUB_WORKSPACE/manifest-tree.txt"
-          grep -E 'testOnly.*(false|0x0)' "$GITHUB_WORKSPACE/manifest-tree.txt"
-          if grep -E 'testOnly.*(true|0xffffffff|0x1)' "$GITHUB_WORKSPACE/manifest-tree.txt"; then
+          grep -E 'testOnly.*\\)0x0
+            echo "ERROR: APK still declares android:testOnly=true"
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp "$APK" "$GITHUB_WORKSPACE/output/hitman-arrows-v70-installable.apk"
+
+      - name: Upload V70 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hitman-arrows-v70-installable-apk
+          path: output/hitman-arrows-v70-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+# Trigger V70 build after workflow registration.
+ "$GITHUB_WORKSPACE/manifest-tree.txt"
+          if grep -E 'testOnly.*\\)(0x1|0xffffffff)
+            echo "ERROR: APK still declares android:testOnly=true"
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp "$APK" "$GITHUB_WORKSPACE/output/hitman-arrows-v70-installable.apk"
+
+      - name: Upload V70 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hitman-arrows-v70-installable-apk
+          path: output/hitman-arrows-v70-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+# Trigger V70 build after workflow registration.
+ "$GITHUB_WORKSPACE/manifest-tree.txt"; then
             echo "ERROR: APK still declares android:testOnly=true"
             exit 1
           fi
