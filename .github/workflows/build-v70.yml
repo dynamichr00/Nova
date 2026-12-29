@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Build V70 debug APK
+    name: Build V70 installable debug APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout V70 source
@@ -36,6 +36,27 @@ jobs:
           PROJECT_DIR="$(dirname "$(dirname "$APP_GRADLE")")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Selected project: $PROJECT_DIR"
+
+      - name: Explicitly disable testOnly in app manifest
+        run: |
+          set -euo pipefail
+          MANIFEST="$(find /tmp/v70-source -type f -path '*/app/src/main/AndroidManifest.xml' | head -1)"
+          test -n "$MANIFEST"
+          python3 - "$MANIFEST" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          if 'android:testOnly=' in s:
+              import re
+              s, n = re.subn(r'android:testOnly="[^"]*"', 'android:testOnly="false"', s, count=1)
+              if n != 1: raise SystemExit('Could not normalize android:testOnly')
+          else:
+              s, n = re.subn(r'<application\\b', '<application android:testOnly="false"', s, count=1)
+              if n != 1: raise SystemExit('Could not find application tag')
+          p.write_text(s)
+          print('Patched manifest:', p)
+          PY
+          grep -n '<application' "$MANIFEST" | head -1
 
       - name: Package extracted source for repair inspection
         if: always()
@@ -73,18 +94,26 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          gradle --no-daemon --stacktrace assembleDebug
+          gradle --no-daemon --stacktrace -Pandroid.injected.testOnly=false assembleDebug
           APK="$(find . -type f -path '*/build/outputs/apk/debug/*.apk' | head -1)"
           test -n "$APK"
           test -s "$APK"
           unzip -t "$APK"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$GITHUB_WORKSPACE/manifest-tree.txt"
+          grep -E 'testOnly.*(false|0x0)' "$GITHUB_WORKSPACE/manifest-tree.txt"
+          if grep -E 'testOnly.*(true|0xffffffff|0x1)' "$GITHUB_WORKSPACE/manifest-tree.txt"; then
+            echo "ERROR: APK still declares android:testOnly=true"
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/hitman-arrows-v70-debug.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/output/hitman-arrows-v70-installable.apk"
 
       - name: Upload V70 APK
         uses: actions/upload-artifact@v4
         with:
-          name: hitman-arrows-v70-debug-apk
+          name: hitman-arrows-v70-installable-apk
           path: output/hitman-arrows-v70-debug.apk
           if-no-files-found: error
           retention-days: 14
