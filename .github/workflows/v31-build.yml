@@ -42,14 +42,14 @@ jobs:
           if ! grep -Fq "libonnxruntime.so" "$APP_GRADLE"; then
             cat >> "$APP_GRADLE" <<'GRADLE'
 
-android {
-    packaging {
-        jniLibs {
-            pickFirsts += ['**/libonnxruntime.so']
-        }
-    }
-}
-GRADLE
+            android {
+                packaging {
+                    jniLibs {
+                        pickFirsts += ['**/libonnxruntime.so']
+                    }
+                }
+            }
+            GRADLE
           fi
           grep -Fq "libonnxruntime.so" "$APP_GRADLE"
 
