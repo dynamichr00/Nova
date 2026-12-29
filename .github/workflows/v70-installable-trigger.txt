@@ -1,1 +1,2 @@
 Trigger installable V70 APK build after manifest testOnly fix.
+Retry after correcting manifest patch script.
