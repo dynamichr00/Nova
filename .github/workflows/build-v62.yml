@@ -1,0 +1,74 @@
+name: Hitman Arrows V62 APK Build
+
+on:
+  push:
+    branches: [base]
+    paths:
+      - 'hitman-arrows-v62.zip'
+      - '.github/workflows/build-v62.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build V62 debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout V62 source
+        uses: actions/checkout@v4
+
+      - name: Extract and inspect V62
+        run: |
+          set -euo pipefail
+          unzip -t hitman-arrows-v62.zip
+          rm -rf /tmp/v62-source
+          mkdir -p /tmp/v62-source
+          unzip -q hitman-arrows-v62.zip -d /tmp/v62-source
+          echo "Archive contents:"
+          find /tmp/v62-source -maxdepth 4 -type f | head -200
+          APP_GRADLE="$(find /tmp/v62-source -type f -name build.gradle | grep '/app/build.gradle$' | head -1 || true)"
+          if [ -z "$APP_GRADLE" ]; then
+            APP_GRADLE="$(find /tmp/v62-source -type f -name build.gradle.kts | grep '/app/build.gradle.kts$' | head -1 || true)"
+          fi
+          test -n "$APP_GRADLE"
+          PROJECT_DIR="$(dirname "$(dirname "$APP_GRADLE")")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Selected project: $PROJECT_DIR"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build and verify APK
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          gradle --no-daemon --stacktrace assembleDebug
+          APK="$(find . -type f -path '*/build/outputs/apk/debug/*.apk' | head -1)"
+          test -n "$APK"
+          test -s "$APK"
+          unzip -t "$APK"
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp "$APK" "$GITHUB_WORKSPACE/output/hitman-arrows-v62-debug.apk"
+
+      - name: Upload V62 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hitman-arrows-v62-debug-apk
+          path: output/hitman-arrows-v62-debug.apk
+          if-no-files-found: error
+          retention-days: 14
