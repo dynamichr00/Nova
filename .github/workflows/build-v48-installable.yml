@@ -28,7 +28,10 @@ jobs:
           unzip -q hitman-arrows-v48-installable.zip -d /tmp/v48-source
           echo "Archive contents:"
           find /tmp/v48-source -maxdepth 4 -type f | head -200
-          APP_GRADLE="$(find /tmp/v48-source -type f \\( -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \\) | head -1)"
+          APP_GRADLE="$(find /tmp/v48-source -type f -name build.gradle | grep '/app/build.gradle$' | head -1 || true)"
+          if [ -z "$APP_GRADLE" ]; then
+            APP_GRADLE="$(find /tmp/v48-source -type f -name build.gradle.kts | grep '/app/build.gradle.kts$' | head -1 || true)"
+          fi
           test -n "$APP_GRADLE"
           PROJECT_DIR="$(dirname "$(dirname "$APP_GRADLE")")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
