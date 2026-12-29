@@ -1,4 +1,4 @@
-name: Hitman Arrows V70 APK Build
+name: Hitman Arrows V70 Installable APK Build
 
 on:
   push:
@@ -14,21 +14,19 @@ permissions:
 
 jobs:
   build:
-    name: Build V70 installable debug APK
+    name: Build and verify V70 installable APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout V70 source
         uses: actions/checkout@v4
 
-      - name: Extract and inspect V70
+      - name: Validate and extract exact V70 archive
         run: |
           set -euo pipefail
           unzip -t hitman-arrows-v70.zip
           rm -rf /tmp/v70-source
           mkdir -p /tmp/v70-source
           unzip -q hitman-arrows-v70.zip -d /tmp/v70-source
-          echo "Archive contents:"
-          find /tmp/v70-source -maxdepth 4 -type f | head -200
           APP_GRADLE="$(find /tmp/v70-source -type f -name build.gradle | grep '/app/build.gradle$' | head -1 || true)"
           if [ -z "$APP_GRADLE" ]; then
             APP_GRADLE="$(find /tmp/v70-source -type f -name build.gradle.kts | grep '/app/build.gradle.kts$' | head -1 || true)"
@@ -37,35 +35,32 @@ jobs:
           PROJECT_DIR="$(dirname "$(dirname "$APP_GRADLE")")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Selected project: $PROJECT_DIR"
-
-      - name: Explicitly disable testOnly in app manifest
-        run: |
-          set -euo pipefail
           MANIFEST="$(find /tmp/v70-source -type f -path '*/app/src/main/AndroidManifest.xml' | head -1)"
           test -n "$MANIFEST"
           python3 - "$MANIFEST" <<'PY'
-          import pathlib, sys, re
+          import pathlib, re, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
           if 'android:testOnly=' in s:
               s, n = re.subn(r'android:testOnly="[^"]*"', 'android:testOnly="false"', s, count=1)
-              if n != 1: raise SystemExit('Could not normalize android:testOnly')
+              if n != 1:
+                  raise SystemExit("Could not set android:testOnly=false")
           else:
               s, n = re.subn(r'<application\b', '<application android:testOnly="false"', s, count=1)
-              if n != 1: raise SystemExit('Could not find application tag')
+              if n != 1:
+                  raise SystemExit("Could not find application tag")
           p.write_text(s)
-          print('Patched manifest:', p)
+          print("Manifest patched:", p)
           PY
-          grep -n '<application' "$MANIFEST" | head -1
+          grep -n '<application' "$MANIFEST"
 
-      - name: Package extracted source for repair inspection
+      - name: Package source for diagnostics
         if: always()
         run: |
-          set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/v70-source-inspection"
-          cp -a /tmp/v70-source/. "$GITHUB_WORKSPACE/v70-source-inspection/"
+          if [ -d /tmp/v70-source ]; then cp -a /tmp/v70-source/. "$GITHUB_WORKSPACE/v70-source-inspection/"; fi
 
-      - name: Upload extracted source for repair inspection
+      - name: Upload source diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -101,55 +96,26 @@ jobs:
           unzip -t "$APK"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$GITHUB_WORKSPACE/manifest-tree.txt"
-          grep -E 'testOnly.*\\)0x0
-            echo "ERROR: APK still declares android:testOnly=true"
-            exit 1
-          fi
+          python3 - "$GITHUB_WORKSPACE/manifest-tree.txt" <<'PY'
+          import pathlib, re, sys
+          lines = pathlib.Path(sys.argv[1]).read_text().splitlines()
+          flags = [line.strip() for line in lines if "A: android:testOnly(" in line]
+          if not flags:
+              raise SystemExit("FAIL: testOnly attribute missing from compiled APK")
+          bad = [line for line in flags if not re.search(r'\)0x0$', line)]
+          if bad:
+              raise SystemExit("FAIL: APK testOnly is not false: " + "; ".join(bad))
+          print("PASS: compiled APK testOnly=false:", flags)
+          PY
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/hitman-arrows-v70-installable.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/hitman-arrows-v70-installable.apk"
 
-      - name: Upload V70 APK
+      - name: Upload verified V70 APK
         uses: actions/upload-artifact@v4
         with:
           name: hitman-arrows-v70-installable-apk
-          path: output/hitman-arrows-v70-debug.apk
+          path: output/hitman-arrows-v70-installable.apk
           if-no-files-found: error
           retention-days: 14
-
-# Trigger V70 build after workflow registration.
- "$GITHUB_WORKSPACE/manifest-tree.txt"
-          if grep -E 'testOnly.*\\)(0x1|0xffffffff)
-            echo "ERROR: APK still declares android:testOnly=true"
-            exit 1
-          fi
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/hitman-arrows-v70-installable.apk"
-
-      - name: Upload V70 APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: hitman-arrows-v70-installable-apk
-          path: output/hitman-arrows-v70-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-# Trigger V70 build after workflow registration.
- "$GITHUB_WORKSPACE/manifest-tree.txt"; then
-            echo "ERROR: APK still declares android:testOnly=true"
-            exit 1
-          fi
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/hitman-arrows-v70-installable.apk"
-
-      - name: Upload V70 APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: hitman-arrows-v70-installable-apk
-          path: output/hitman-arrows-v70-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
-# Trigger V70 build after workflow registration.
