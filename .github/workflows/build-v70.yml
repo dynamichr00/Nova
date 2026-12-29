@@ -6,6 +6,7 @@ on:
     paths:
       - 'hitman-arrows-v70.zip'
       - '.github/workflows/build-v70.yml'
+      - '.github/workflows/v70-installable-trigger.txt'
   workflow_dispatch:
 
 permissions:
