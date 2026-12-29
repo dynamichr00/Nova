@@ -90,3 +90,4 @@ jobs:
           retention-days: 14
 
 # Trigger build workflow after initial registration.
+# Source inspection artifact enabled for V62 compile repair.
