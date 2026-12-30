@@ -119,3 +119,4 @@ jobs:
           path: output/hitman-arrows-v89-installable.apk
           if-no-files-found: error
           retention-days: 14
+# V89 retry: compiled-manifest verification uses a literal suffix check.
