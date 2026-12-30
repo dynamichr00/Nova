@@ -48,7 +48,9 @@ jobs:
               raise SystemExit(f"Expected one FocusGuard.java, found {len(matches)}")
           p = matches[0]
           s = p.read_text()
-          s2, count = re.subn(r'(?m)^(\\s*)(static\\s+[^\\n;{]*?\\bprefs\\s*\\()', r'\\1public static \\2', s, count=1)
+          pattern = r'(?m)^(\s*)(static\s+[^\n;{]*?\bprefs\s*\()'
+          replacement = r'\1public static \2'
+          s2, count = re.subn(pattern, replacement, s, count=1)
           if count != 1:
               raise SystemExit("Could not locate package-private static prefs(...) in FocusGuard.java")
           p.write_text(s2)
