@@ -27,11 +27,11 @@ jobs:
           unzip -t "$archive"
           unzip -q "$archive" -d "$RUNNER_TEMP/v94-source"
           mapfile -t projects < <(find "$RUNNER_TEMP/v94-source" -type f -path '*/app/build.gradle' -print)
-          if [ "\${#projects[@]}" -ne 1 ]; then
-            echo "Expected exactly one app/build.gradle, found \${#projects[@]}"
+          if [ "${#projects[@]}" -ne 1 ]; then
+            echo "Expected exactly one app/build.gradle, found ${#projects[@]}"
             exit 1
           fi
-          app_gradle="\${projects[0]}"
+          app_gradle="${projects[0]}"
           app_dir="$(dirname "$app_gradle")"
           project_dir="$(dirname "$app_dir")"
           manifest="$app_dir/src/main/AndroidManifest.xml"
@@ -75,12 +75,12 @@ jobs:
           set -euo pipefail
           gradle --no-daemon --stacktrace -Pandroid.injected.testOnly=false -p "$PROJECT_DIR" assembleDebug
           mapfile -t apks < <(find "$APP_DIR/build/outputs/apk" -type f -name '*.apk' -print)
-          if [ "\${#apks[@]}" -ne 1 ]; then
-            echo "Expected exactly one APK, found \${#apks[@]}"
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "Expected exactly one APK, found ${#apks[@]}"
             exit 1
           fi
           mkdir -p v94-output
-          cp "\${apks[0]}" v94-output/hitman-arrows-v94-camera-installable.apk
+          cp "${apks[0]}" v94-output/hitman-arrows-v94-camera-installable.apk
           unzip -t v94-output/hitman-arrows-v94-camera-installable.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify v94-output/hitman-arrows-v94-camera-installable.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree v94-output/hitman-arrows-v94-camera-installable.apk AndroidManifest.xml > v94-output/manifest.txt
