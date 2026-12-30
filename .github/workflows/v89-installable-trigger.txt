@@ -1,1 +1,1 @@
-Trigger V89 APK build for hitman-arrows-v89.zip
+Retry V89 APK build after correcting manifest patch
