@@ -46,7 +46,7 @@ jobs:
               if n != 1:
                   raise SystemExit("Could not set android:testOnly=false")
           else:
-              s, n = re.subn(r'<application\\b', '<application android:testOnly="false"', s, count=1)
+              s, n = re.subn(r'<application\b', '<application android:testOnly="false"', s, count=1)
               if n != 1:
                   raise SystemExit("Could not find application tag")
           p.write_text(s)
@@ -102,7 +102,24 @@ jobs:
           flags = [line.strip() for line in lines if "A: android:testOnly(" in line]
           if not flags:
               raise SystemExit("FAIL: testOnly attribute missing from compiled APK")
-          bad = [line for line in flags if not re.search(r'\\)0x0$', line)]
+          bad = [line for line in flags if not re.search(r'\)0x0, line)]
+          if bad:
+              raise SystemExit("FAIL: APK testOnly is not false: " + "; ".join(bad))
+          print("PASS: compiled APK testOnly=false:", flags)
+          PY
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp "$APK" "$GITHUB_WORKSPACE/output/hitman-arrows-v89-installable.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/hitman-arrows-v89-installable.apk"
+
+      - name: Upload verified V89 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hitman-arrows-v89-installable-apk
+          path: output/hitman-arrows-v89-installable.apk
+          if-no-files-found: error
+          retention-days: 14
+, line)]
           if bad:
               raise SystemExit("FAIL: APK testOnly is not false: " + "; ".join(bad))
           print("PASS: compiled APK testOnly=false:", flags)
