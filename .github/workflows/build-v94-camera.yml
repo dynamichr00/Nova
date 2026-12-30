@@ -38,6 +38,23 @@ jobs:
           test -f "$manifest"
           echo "PROJECT_DIR=$project_dir" >> "$GITHUB_ENV"
           echo "APP_DIR=$app_dir" >> "$GITHUB_ENV"
+          # Apply a build-only visibility fix inside the extracted V94 copy.
+          python3 - "$RUNNER_TEMP/v94-source" <<'PY'
+          import sys, re
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          matches = list(root.rglob("FocusGuard.java"))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one FocusGuard.java, found {len(matches)}")
+          p = matches[0]
+          s = p.read_text()
+          s2, count = re.subn(r'(?m)^(\\s*)(static\\s+[^\\n;{]*?\\bprefs\\s*\\()', r'\\1public static \\2', s, count=1)
+          if count != 1:
+              raise SystemExit("Could not locate package-private static prefs(...) in FocusGuard.java")
+          p.write_text(s2)
+          print(f"Applied temporary public visibility fix to {p}")
+          PY
+
           python3 - "$manifest" <<'PY'
           import sys, re
           from pathlib import Path
