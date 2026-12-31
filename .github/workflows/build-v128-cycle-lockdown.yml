@@ -40,6 +40,27 @@ jobs:
           manifest="$app_dir/src/main/AndroidManifest.xml"
           test -f "$manifest"
           echo "PROJECT_DIR=$project_dir" >> "$GITHUB_ENV"
+          # Build-only compatibility cleanup: remove a duplicated identical VisionService field declaration.
+          python3 - "$project_dir" <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path(sys.argv[1])
+          matches = list(root.rglob("VisionService.java"))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one VisionService.java, found {len(matches)}")
+          p = matches[0]
+          s = p.read_text()
+          declaration = "    private final com.hitmanarrows.phone.vision.Rules.Steady steady = new com.hitmanarrows.phone.vision.Rules.Steady();"
+          count = s.count(declaration)
+          if count > 1:
+              first = s.find(declaration) + len(declaration)
+              s = s[:first] + s[first:].replace(declaration + "\\n", "", count - 1)
+              p.write_text(s)
+              print(f"Removed {count - 1} duplicate steady field declaration(s) in temporary build copy")
+          elif count == 1:
+              print("VisionService steady field is unique; no patch needed")
+          else:
+              raise SystemExit("Expected steady field declaration not found; refusing broad source edits")
+          PY
           echo "APP_DIR=$app_dir" >> "$GITHUB_ENV"
           python3 - "$manifest" <<'PY'
           import pathlib, re, sys
