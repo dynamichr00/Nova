@@ -53,7 +53,7 @@ jobs:
           count = s.count(declaration)
           if count > 1:
               first = s.find(declaration) + len(declaration)
-              s = s[:first] + s[first:].replace(declaration + "\\n", "", count - 1)
+              s = s[:first] + s[first:].replace(declaration + "\n", "", count - 1)
               p.write_text(s)
               print(f"Removed {count - 1} duplicate steady field declaration(s) in temporary build copy")
           elif count == 1:
