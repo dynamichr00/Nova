@@ -45,10 +45,10 @@ jobs:
           import pathlib, re, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
-          if re.search(r'android:testOnly\\s*=', s):
-              s = re.sub(r'android:testOnly\\s*=\\s*["\\'][^"\\']*["\\']', 'android:testOnly="false"', s, count=1)
+          if re.search(r"android:testOnly\\s*=", s):
+              s = re.sub(r"""android:testOnly\\s*=\\s*["'][^"']*["']""", 'android:testOnly="false"', s, count=1)
           else:
-              s, n = re.subn(r'<application\\b', '<application android:testOnly="false"', s, count=1)
+              s, n = re.subn(r"<application\\b", '<application android:testOnly="false"', s, count=1)
               if n != 1:
                   raise SystemExit("Could not find application tag")
           p.write_text(s)
