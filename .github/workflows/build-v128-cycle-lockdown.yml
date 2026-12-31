@@ -49,17 +49,19 @@ jobs:
               raise SystemExit(f"Expected one VisionService.java, found {len(matches)}")
           p = matches[0]
           s = p.read_text()
-          declaration = "    private final com.hitmanarrows.phone.vision.Rules.Steady steady = new com.hitmanarrows.phone.vision.Rules.Steady();"
-          count = s.count(declaration)
-          if count > 1:
-              first = s.find(declaration) + len(declaration)
-              s = s[:first] + s[first:].replace(declaration + "\n", "", count - 1)
-              p.write_text(s)
-              print(f"Removed {count - 1} duplicate steady field declaration(s) in temporary build copy")
-          elif count == 1:
-              print("VisionService steady field is unique; no patch needed")
+          lines = p.read_text().splitlines()
+          declarations = [i for i, line in enumerate(lines) if re.search(r"\\b(?:private|protected|public)\\b", line) and re.search(r"\\bsteady\\s*(?:=|;)", line)]
+          if len(declarations) > 1:
+              # Keep the first field declaration and remove subsequent declarations by field name,
+              # even if formatting or type qualification differs.
+              for i in reversed(declarations[1:]):
+                  print(f"Removing duplicate field at {p}:{i + 1}: {lines[i].strip()}")
+                  del lines[i]
+              p.write_text("\\n".join(lines) + "\\n")
+          elif len(declarations) == 1:
+              print("Only one steady field declaration found")
           else:
-              raise SystemExit("Expected steady field declaration not found; refusing broad source edits")
+              raise SystemExit("No steady field declaration found; refusing broad source edits")
           PY
           echo "APP_DIR=$app_dir" >> "$GITHUB_ENV"
           python3 - "$manifest" <<'PY'
