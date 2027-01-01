@@ -55,6 +55,28 @@ jobs:
           print("Temporary build copy: testOnly=false")
           PY
 
+          # Build-only compatibility shim: V148 PinTeach references this guard,
+          # but the V148 source archive does not include its class.
+          guard_dir="$APP_DIR/src/main/java/com/hitmanarrows/phone/autopilot/droid"
+          mkdir -p "$guard_dir"
+          cat > "$guard_dir/SensitiveScreenGuard.java" <<'JAVA'
+          package com.hitmanarrows.phone.autopilot.droid;
+
+          import java.util.Locale;
+          import java.util.regex.Pattern;
+
+          public final class SensitiveScreenGuard {
+              private static final Pattern SENSITIVE = Pattern.compile(
+                  "(?i)\\\\b(password|passcode|pin|cvv|cvc|otp|one.time.password|"
+                  + "credit.card|debit.card|card.number|bank.account|upi.pin|"
+                  + "payment|net.?banking|verification.code)\\\\b");
+              private SensitiveScreenGuard() {}
+              public static boolean isSensitive(String text) {
+                  return text != null && SENSITIVE.matcher(text.toLowerCase(Locale.ROOT)).find();
+              }
+          }
+          JAVA
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
