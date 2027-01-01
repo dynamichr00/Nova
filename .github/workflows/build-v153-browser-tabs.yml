@@ -6,6 +6,7 @@ on:
     paths:
       - 'hitman-arrows-v153-browser-tabs.zip'
       - '.github/workflows/build-v153-browser-tabs.yml'
+      - '.github/workflows/v153-browser-tabs-trigger.txt'
   workflow_dispatch:
 
 permissions:
