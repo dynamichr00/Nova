@@ -123,3 +123,5 @@ jobs:
           path: output/hitman-arrows-v153-breaks-cards-installable.apk
           if-no-files-found: error
           retention-days: 14
+
+# Trigger V153 build after workflow registration.
