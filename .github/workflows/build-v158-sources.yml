@@ -71,6 +71,13 @@ jobs:
           PY
           fi
 
+          echo "=== ChatActivity context ==="
+          sed -n '915,938p' "$app_dir/src/main/java/com/hitmanarrows/phone/llm/ChatActivity.java"
+          echo "=== InsightsActivity local callback ==="
+          sed -n '265,288p' "$app_dir/src/main/java/com/hitmanarrows/phone/InsightsActivity.java"
+          echo "=== StudyBrain correct method ==="
+          sed -n '295,345p' "$app_dir/src/main/java/com/hitmanarrows/phone/focus/StudyBrain.java"
+
           # Add a compatibility shim only when the V158 source does not define the class.
           if ! find "$app_dir/src/main/java" -name SensitiveScreenGuard.java -print -quit | grep -q .; then
             guard_dir="$app_dir/src/main/java/com/hitmanarrows/phone/autopilot/droid"
