@@ -1,1 +1,1 @@
-Retry V153 browser tabs build after regex fix
+Retry build with literal manifest patch
