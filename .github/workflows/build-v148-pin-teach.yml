@@ -1,0 +1,105 @@
+name: Hitman Arrows V148 Pin Teach APK Build
+
+on:
+  push:
+    branches: [base]
+    paths:
+      - 'hitman-arrows-v148-pin-teach.zip'
+      - '.github/workflows/build-v148-pin-teach.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify exact V148 APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate and extract V148 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="hitman-arrows-v148-pin-teach.zip"
+          test -s "$archive"
+          unzip -t "$archive"
+          rm -rf "$RUNNER_TEMP/v148-source"
+          mkdir -p "$RUNNER_TEMP/v148-source"
+          unzip -q "$archive" -d "$RUNNER_TEMP/v148-source"
+          mapfile -t projects < <(find "$RUNNER_TEMP/v148-source" -type f \( -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \) -print)
+          if [ "${#projects[@]}" -ne 1 ]; then
+            echo "Expected exactly one app Gradle file, found ${#projects[@]}"
+            exit 1
+          fi
+          app_gradle="${projects[0]}"
+          app_dir="$(dirname "$app_gradle")"
+          project_dir="$(dirname "$app_dir")"
+          manifest="$app_dir/src/main/AndroidManifest.xml"
+          test -f "$manifest"
+          echo "PROJECT_DIR=$project_dir" >> "$GITHUB_ENV"
+          echo "APP_DIR=$app_dir" >> "$GITHUB_ENV"
+          python3 - "$manifest" <<'PY'
+          import pathlib, re, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          if re.search(r"android:testOnly\\s*=", s):
+              s = re.sub(r"""android:testOnly\\s*=\\s*["'][^"']*["']""", 'android:testOnly="false"', s, count=1)
+          else:
+              s, n = re.subn(r"<application\\b", '<application android:testOnly="false"', s, count=1)
+              if n != 1:
+                  raise SystemExit("Could not find application tag")
+          p.write_text(s)
+          print("Temporary build copy: testOnly=false")
+          PY
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build and verify V148 APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -Pandroid.injected.testOnly=false -p "$PROJECT_DIR" assembleDebug
+          mapfile -t apks < <(find "$APP_DIR/build/outputs/apk" -type f -name '*.apk' -print)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "Expected exactly one APK, found ${#apks[@]}"
+            exit 1
+          fi
+          mkdir -p output
+          cp "${apks[0]}" output/hitman-arrows-v148-pin-teach-installable.apk
+          unzip -t output/hitman-arrows-v148-pin-teach-installable.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs output/hitman-arrows-v148-pin-teach-installable.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree output/hitman-arrows-v148-pin-teach-installable.apk AndroidManifest.xml > output/manifest-tree.txt
+          python3 - output/manifest-tree.txt <<'PY'
+          import pathlib, sys
+          lines = pathlib.Path(sys.argv[1]).read_text().splitlines()
+          flags = [line.strip() for line in lines if "A: android:testOnly(" in line]
+          if not flags or any(not line.endswith(")0x0") for line in flags):
+              raise SystemExit("FAIL: compiled APK testOnly is missing or not false: " + repr(flags))
+          print("PASS: compiled APK testOnly=false")
+          PY
+          sha256sum output/hitman-arrows-v148-pin-teach-installable.apk
+
+      - name: Upload verified V148 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hitman-arrows-v148-pin-teach-installable-apk
+          path: output/hitman-arrows-v148-pin-teach-installable.apk
+          if-no-files-found: error
+          retention-days: 14
