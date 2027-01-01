@@ -43,15 +43,17 @@ jobs:
           echo "PROJECT_DIR=$project_dir" >> "$GITHUB_ENV"
           echo "APP_DIR=$app_dir" >> "$GITHUB_ENV"
           python3 - "$manifest" <<'PY'
-          import pathlib, re, sys
+          import pathlib, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
-          if re.search(r"android:testOnly\\s*=", s):
-              s = re.sub(r"""android:testOnly\\s*=\\s*["'][^"']*["']""", 'android:testOnly="false"', s, count=1)
+          if "android:testOnly=" not in s:
+              marker = "<application"
+              if marker not in s:
+                  raise SystemExit("Could not find <application in manifest; beginning=" + repr(s[:500]))
+              s = s.replace(marker, marker + ' android:testOnly="false"', 1)
           else:
-              s, n = re.subn(r"<application\\b", '<application android:testOnly="false"', s, count=1)
-              if n != 1:
-                  raise SystemExit("Could not find application tag")
+              import re
+              s = re.sub(r'android:testOnly\s*=\s*["\'][^"\']*["\']', 'android:testOnly="false"', s, count=1)
           p.write_text(s)
           print("Temporary build copy: testOnly=false")
           PY
