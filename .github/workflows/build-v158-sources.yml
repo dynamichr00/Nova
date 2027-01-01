@@ -77,30 +77,34 @@ jobs:
           root = pathlib.Path(sys.argv[1]) / "src/main/java"
           chat = next(root.rglob("ChatActivity.java"))
           s = chat.read_text()
-          old = 'Apis.on(this, "chat")'
-          if old in s:
-              s = s.replace(old, 'Apis.on(ChatActivity.this, "chat")', 1)
-              chat.write_text(s)
-              print("Temporary fix: ChatActivity uses its enclosing Activity context")
-          else:
-              print("ChatActivity context pattern not present; no change")
+          s, n = s.replace('Apis.on(this, "chat")', 'Apis.on(ChatActivity.this, "chat")'), s.count('Apis.on(this, "chat")')
+          if n < 1:
+              raise SystemExit("ChatActivity compile pattern not found")
+          chat.write_text(s)
+          print(f"Temporary fix: corrected {n} ChatActivity context reference(s)")
           insights = next(root.rglob("InsightsActivity.java"))
           s = insights.read_text()
           old = '(api ? "API: " : "Local: ")'
-          if old in s:
-              s = s.replace(old, '"Local: "', 1)
-              insights.write_text(s)
-              print("Temporary fix: remove undefined api label from local callback")
-          else:
-              print("InsightsActivity api label pattern not present; no change")
+          n = s.count(old)
+          if n < 1:
+              raise SystemExit("InsightsActivity undefined api pattern not found")
+          s = s.replace(old, '"Local: "')
+          insights.write_text(s)
+          print(f"Temporary fix: corrected {n} InsightsActivity local label(s)")
           study = next(root.rglob("StudyBrain.java"))
-          lines = study.read_text().splitlines()
-          hits = [i for i, line in enumerate(lines) if 'Set<String> all =' in line]
-          print("StudyBrain duplicate declarations:", [i+1 for i in hits])
-          for i in hits:
-              print("\n".join(f"{j+1}: {lines[j]}" for j in range(max(0,i-8), min(len(lines),i+16))))
+          s = study.read_text()
+          old = '''            Set<String> all = new HashSet<>(saved(c));
+                      all.remove(channel());
+                      p.edit().remove("ch_" + channel()).putStringSet("study_channels", all).apply();'''
+          new = '''            Set<String> savedChannels = new HashSet<>(saved(c));
+                      savedChannels.remove(channel());
+                      p.edit().remove("ch_" + channel()).putStringSet("study_channels", savedChannels).apply();'''
+          if old not in s:
+              raise SystemExit("StudyBrain duplicate Set<String> all block not found exactly")
+          s = s.replace(old, new, 1)
+          study.write_text(s)
+          print("Temporary fix: renamed StudyBrain saved channel set to avoid collision")
           PY
-
 
           # Add a compatibility shim only when the V158 source does not define the class.
           if ! find "$app_dir/src/main/java" -name SensitiveScreenGuard.java -print -quit | grep -q .; then
