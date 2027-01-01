@@ -26,10 +26,10 @@ jobs:
           archive="hitman-arrows-v149-ai-choice.zip"
           test -s "$archive"
           unzip -t "$archive"
-          rm -rf "$RUNNER_TEMP/v148-source"
-          mkdir -p "$RUNNER_TEMP/v148-source"
-          unzip -q "$archive" -d "$RUNNER_TEMP/v148-source"
-          mapfile -t projects < <(find "$RUNNER_TEMP/v148-source" -type f \( -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \) -print)
+          rm -rf "$RUNNER_TEMP/v149-source"
+          mkdir -p "$RUNNER_TEMP/v149-source"
+          unzip -q "$archive" -d "$RUNNER_TEMP/v149-source"
+          mapfile -t projects < <(find "$RUNNER_TEMP/v149-source" -type f \( -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \) -print)
           if [ "${#projects[@]}" -ne 1 ]; then
             echo "Expected exactly one app Gradle file, found ${#projects[@]}"
             exit 1
@@ -46,7 +46,7 @@ jobs:
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
           if re.search(r"android:testOnly\s*=", s):
-              s = re.sub(r"""android:testOnly\s*=\\s*["'][^"']*["']""", 'android:testOnly="false"', s, count=1)
+              s = re.sub(r"""android:testOnly\s*=\s*["'][^"']*["']""", 'android:testOnly="false"', s, count=1)
           else:
               s, n = re.subn(r"<application\b", '<application android:testOnly="false"', s, count=1)
               if n != 1:
@@ -55,24 +55,23 @@ jobs:
           print("Temporary build copy: testOnly=false")
           PY
 
-          # Build-only compatibility shim: V149 PinTeach references this guard,
-          # but the V149 source archive does not include its class.
-          guard_dir="$APP_DIR/src/main/java/com/hitmanarrows/phone/autopilot/droid"
+          # Build-only compatibility shim; the V149 source references this class
+          # but does not include it. The original ZIP is not modified.
+          guard_dir="$app_dir/src/main/java/com/hitmanarrows/phone/autopilot/droid"
           mkdir -p "$guard_dir"
           cat > "$guard_dir/SensitiveScreenGuard.java" <<'JAVA'
           package com.hitmanarrows.phone.autopilot.droid;
 
-          import java.util.Locale;
           import java.util.regex.Pattern;
 
           public final class SensitiveScreenGuard {
               private static final Pattern SENSITIVE = Pattern.compile(
-                  "(?i)\\\\b(password|passcode|pin|cvv|cvc|otp|one.time.password|"
+                  "(?i)\\b(password|passcode|pin|cvv|cvc|otp|one.time.password|"
                   + "credit.card|debit.card|card.number|bank.account|upi.pin|"
-                  + "payment|net.?banking|verification.code)\\\\b");
+                  + "payment|net.?banking|verification.code)\\b");
               private SensitiveScreenGuard() {}
               public static boolean isSensitive(String text) {
-                  return text != null && SENSITIVE.matcher(text.toLowerCase(Locale.ROOT)).find();
+                  return text != null && SENSITIVE.matcher(text).find();
               }
           }
           JAVA
@@ -125,7 +124,3 @@ jobs:
           path: output/hitman-arrows-v149-ai-choice-installable.apk
           if-no-files-found: error
           retention-days: 14
-
-# Re-trigger V149 build workflow.
-
-# Trigger V149 build after workflow registration.
