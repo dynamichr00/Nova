@@ -55,6 +55,22 @@ jobs:
           print("Temporary build copy: testOnly=false")
           PY
 
+          # Repair over-escaped JSON quotes in the temporary V158 WebTask source.
+          # The original ZIP in the repository is not modified.
+          web_task="$app_dir/src/main/java/com/hitmanarrows/phone/web/droid/WebTask.java"
+          if [ -f "$web_task" ]; then
+            python3 - "$web_task" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          fixed = s.replace(r'\\"', r'\\"'.replace('\\\\', '\\\\', 1) if False else r'\"')
+          if fixed == s:
+              raise SystemExit("Expected over-escaped WebTask JSON quotes were not found")
+          p.write_text(fixed)
+          print("Temporary build copy: corrected over-escaped WebTask JSON quotes")
+          PY
+          fi
+
           # Add a compatibility shim only when the V158 source does not define the class.
           if ! find "$app_dir/src/main/java" -name SensitiveScreenGuard.java -print -quit | grep -q .; then
             guard_dir="$app_dir/src/main/java/com/hitmanarrows/phone/autopilot/droid"
