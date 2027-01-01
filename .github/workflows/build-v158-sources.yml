@@ -127,3 +127,5 @@ jobs:
 # V158 build workflow
 
 # Trigger V158 build after workflow registration.
+
+# Retry V158 after manifest regex fix.
