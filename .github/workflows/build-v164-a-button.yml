@@ -6,6 +6,7 @@ on:
     paths:
       - 'hitman-arrows-v164-a-button.zip'
       - '.github/workflows/build-v164-a-button.yml'
+      - 'v164-build-trigger.txt'
   workflow_dispatch:
 
 permissions:
@@ -29,7 +30,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/v164-source"
           mkdir -p "$RUNNER_TEMP/v164-source"
           unzip -q "$archive" -d "$RUNNER_TEMP/v164-source"
-          mapfile -t projects < <(find "$RUNNER_TEMP/v164-source" -type f \\( -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \\) -print)
+          mapfile -t projects < <(find "$RUNNER_TEMP/v164-source" -type f \( -path '*/app/build.gradle' -o -path '*/app/build.gradle.kts' \) -print)
           if [ "${#projects[@]}" -ne 1 ]; then
             echo "Expected exactly one app Gradle file, found ${#projects[@]}"
             find "$RUNNER_TEMP/v164-source" -maxdepth 4 -type f | head -100
@@ -46,10 +47,10 @@ jobs:
           import pathlib, re, sys
           p = pathlib.Path(sys.argv[1])
           s = p.read_text()
-          if re.search(r"android:testOnly\\s*=", s):
-              s = re.sub(r"""android:testOnly\\s*=\\s*["'][^"']*["']""", 'android:testOnly="false"', s, count=1)
+          if re.search(r"android:testOnly\s*=", s):
+              s = re.sub(r"""android:testOnly\s*=\s*["'][^"']*["']""", 'android:testOnly="false"', s, count=1)
           else:
-              s, n = re.subn(r"<application\\b", '<application android:testOnly="false"', s, count=1)
+              s, n = re.subn(r"<application\b", '<application android:testOnly="false"', s, count=1)
               if n != 1:
                   raise SystemExit("Could not find application tag")
           p.write_text(s)
